@@ -1,0 +1,19 @@
+<?xml version="1.0"?>
+<launch>
+  <arg name="port" default="/tmp/numato_ros_test/ttyFAKE"/>
+
+  <node pkg="numato_ros" type="numato_ros.py" name="numato_ros" output="screen">
+    <param name="port" value="$(arg port)"/>
+    <param name="baudrate" value="9600"/>
+    <param name="timeout" value="0.5"/>
+    <param name="poll_rate" value="30"/>
+    <param name="debounce_time" value="0.06"/>
+    <param name="reconnect_period" value="0.5"/>
+    <rosparam command="load" file="$(find numato_ros)/test/config/test_io.yaml"/>
+  </node>
+
+  <test test-name="numato_integration" pkg="numato_ros" type="test_numato_integration.py"
+        time-limit="240.0">
+    <param name="port" value="$(arg port)"/>
+  </test>
+</launch>

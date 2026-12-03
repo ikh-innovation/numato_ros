@@ -1,0 +1,46 @@
+inputs:
+  charging_limit_switch:
+    pin: 12
+    topic_name: "charging_limit_switch"
+    logic: "Normal"
+    rate: 10.0
+  rain_sensor:
+    pin: 7
+    topic_name: "rain_sensor"
+    logic: "Inverted"
+    rate: 10.0
+
+outputs:
+  buzzer:
+    pin: 31
+    topic_name: "buzzer"
+    logic: "Normal"
+  inverted_output:
+    pin: 29
+    topic_name: "inverted_output"
+    logic: "Inverted"
+
+constants:
+  pull_up:
+    pin: 6
+    logic: "Normal"
+    value: true
+
+bumper_v2:
+  bumper:
+    topic_name: "bumper"
+    logic: "Normal"
+    rate: 10.0
+    low_center_bumper: 17
+    low_right_bumper: 18
+    low_left_bumper: 20
+    high_center_bumper: 16
+    high_right_bumper: 19
+    high_left_bumper: 21
+    state_bumper: 22
+  rear_bumper:
+    topic_name: "rear_bumper"
+    logic: "Inverted"
+    rate: 10.0
+    low_right_bumper: 13
+    low_left_bumper: 14
