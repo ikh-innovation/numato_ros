@@ -68,3 +68,13 @@ constant. An invalid configuration stops the node with an error.
 ```bash
 roslaunch numato_ros numato_ros.launch
 ```
+
+## Tests
+
+The tests run against a fake Numato served on a pseudo-terminal
+([test/fake_numato.py](test/fake_numato.py)), including fault injection (garbage, missing or
+malformed answers, slow answers, unplug and replug):
+
+```bash
+catkin_make run_tests_numato_ros
+```

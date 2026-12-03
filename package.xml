@@ -15,4 +15,8 @@
   <exec_depend>std_msgs</exec_depend>
   <exec_depend>ikh_ros_msgs</exec_depend>
   <exec_depend>python-serial</exec_depend>
+
+  <test_depend>rostest</test_depend>
+  <test_depend>rosunit</test_depend>
+  <test_depend>python-nose</test_depend>
 </package>

@@ -12,3 +12,9 @@ install(DIRECTORY
   config
   launch
   DESTINATION ${CATKIN_PACKAGE_SHARE_DESTINATION})
+
+if(CATKIN_ENABLE_TESTING)
+  find_package(rostest REQUIRED)
+  catkin_add_nosetests(test/test_numato_unit.py)
+  add_rostest(test/numato_integration.test)
+endif()
