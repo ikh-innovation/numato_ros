@@ -13,6 +13,10 @@ logger = '[NumatoDriver] '
 def pin_to_index(pin):
     return str(pin) if pin < 10 else chr(55 + int(pin))
 
+def to_pin_list(pin):
+    """Accept a single pin or a list of pins and always return a list."""
+    return list(pin) if isinstance(pin, (list, tuple)) else [pin]
+
 class SerialDevice(object):
     def __init__(self):
         # Serial parameters
@@ -189,7 +193,7 @@ class DigitalInput(object):
     def __init__(self, configs, serial_device):
         self.serial_device = serial_device
         self.pub = rospy.Publisher(configs["topic_name"], Labjack_dout, queue_size=1)
-        self.pin = configs["pin"]
+        self.pins = to_pin_list(configs["pin"])
         self.logic = configs["logic"]
         self.msg = Labjack_dout()
         self.msg.header.frame_id = configs["topic_name"]
@@ -200,15 +204,16 @@ class DigitalInput(object):
         if self.pub.get_num_connections() > 0:
             self.msg.header.stamp = rospy.Time.now()
             with self.serial_device.read_state_lock:
-                self.msg.state = self.serial_device.io_read_state[self.pin]
+                states = [self.serial_device.io_read_state[p] for p in self.pins]
             if self.logic == "Inverted":
-                self.msg.state = not self.msg.state
+                states = [not s for s in states]
+            self.msg.state = any(states)
             self.pub.publish(self.msg)
 
 class DigitalConstants(object):
     def __init__(self, configs, serial_device):
         self.serial_device = serial_device
-        self.pin = configs["pin"]
+        self.pins = to_pin_list(configs["pin"])
         value = configs["value"] if configs["logic"] == "Normal" else not configs["value"]
         self.cmd = "set" if value else "clear"
         self.timer = rospy.Timer(rospy.Duration(0.001), self.update_callback, oneshot=True)
@@ -216,17 +221,17 @@ class DigitalConstants(object):
     def update_callback(self, event):
         """Set constant when connected"""
         success = False
-        command = 'gpio {} {}\r'.format(self.cmd, pin_to_index(self.pin))
+        commands = ['gpio {} {}\r'.format(self.cmd, pin_to_index(p)) for p in self.pins]
         while not success:
             while not self.serial_device.is_connected():
                 if rospy.is_shutdown():
                     return
                 rospy.sleep(1.0)
-            
+
             try:
-                result = self.serial_device.send_command(command)
-                # Check if response is ok
-                if result is None:
+                results = [self.serial_device.send_command(c) for c in commands]
+                # Check if all responses are ok (set/clear is idempotent, so retry all)
+                if any(r is None for r in results):
                     rospy.sleep(1.0)
                     continue
                 else:
@@ -238,8 +243,8 @@ class DigitalConstants(object):
 
 class DigitalOutput(object):
     def __init__(self, configs, serial_device):
-        self.serial_device = serial_device        
-        self.pin = configs["pin"]
+        self.serial_device = serial_device
+        self.pins = to_pin_list(configs["pin"])
         self.logic = configs["logic"]
         self.new = False
         self.state = False
@@ -268,12 +273,12 @@ class DigitalOutput(object):
                     continue
                 
                 cmd = "set" if self.state else "clear"
-                command = 'gpio {} {}\r'.format(cmd, pin_to_index(self.pin))
-            
+                commands = ['gpio {} {}\r'.format(cmd, pin_to_index(p)) for p in self.pins]
+
                 try:
-                    result = self.serial_device.send_command(command)
-                    # Check if response is ok
-                    if result is None:
+                    results = [self.serial_device.send_command(c) for c in commands]
+                    # Check if all responses are ok (set/clear is idempotent, so retry all)
+                    if any(r is None for r in results):
                         rospy.sleep(1.0)
                         continue
                     else:
@@ -299,10 +304,12 @@ class DigitalInputBumperV2(object):
         # Prepare msg
         self.msg = Bumper_v2()
         self.msg.header.frame_id = configs["topic_name"]
-        for key, value in self.pin_mappings.items():
+        for key, value in list(self.pin_mappings.items()):
             if value is None:
                 setattr(self.msg, key, False)
                 self.pin_mappings.pop(key)
+            else:
+                self.pin_mappings[key] = to_pin_list(value)
         
         self.pub = rospy.Publisher(configs["topic_name"], Bumper_v2, queue_size=1)
         self.timer = rospy.Timer(rospy.Duration(1.0/configs["rate"]), self.update_callback)
@@ -318,7 +325,7 @@ class DigitalInputBumperV2(object):
             
             self.msg.header.stamp = rospy.Time.now()
             for key, value in self.pin_mappings.items():
-                setattr(self.msg, key, io_state[value])
+                setattr(self.msg, key, any(io_state[p] for p in value))
                 
             self.pub.publish(self.msg)
 
